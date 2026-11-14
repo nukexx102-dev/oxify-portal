@@ -201,6 +201,12 @@ function normalizeModel(v: string): string {
   return normalizeChoice(v).replace(/^oxify(?=.)/, "");
 }
 
+// Color names that are the same finish, compared after normalizeChoice().
+const SAME_FINISH: Record<string, string[]> = {
+  black: ["oxifyoriginal"],
+  oxifyoriginal: ["black"],
+};
+
 /**
  * The photo link to show for an order: its own "🖼️ HBOT Photo (Model)" link
  * if set (custom colors), otherwise the photo-library sheet's row for its
@@ -215,9 +221,13 @@ async function resolveModelPhotoLink(fields: RawCustomField[] | undefined): Prom
   const color = normalizeChoice(choiceOrText(fields, ORDER_FIELDS.chamberColor));
   if (!model || !color) return "";
   try {
-    const row = (await libraryRows()).find(
-      (r) => normalizeModel(r.model) === model && normalizeChoice(r.color) === color && modelPhotoSource(r.photo)
-    );
+    const rows = (await libraryRows()).filter((r) => normalizeModel(r.model) === model && modelPhotoSource(r.photo));
+    // Exact color first; then the same finish under its other name —
+    // "Oxify Original" is Oxify's black, so a "Black" order uses the
+    // Oxify Original photo (and the reverse) when there's no exact row.
+    const row =
+      rows.find((r) => normalizeChoice(r.color) === color) ??
+      rows.find((r) => (SAME_FINISH[color] ?? []).includes(normalizeChoice(r.color)));
     return row?.photo ?? "";
   } catch (err) {
     console.error("[chamber photos] library unavailable", err);
