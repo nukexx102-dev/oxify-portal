@@ -33,8 +33,10 @@ const ORDER_FIELDS = {
   orderNumber: "Order Number", // short text — Shopify order name, e.g. "OXFY1020"
   customerEmail: "Customer Email", // email
   firstName: "First Name", // short text
-  chamberModel: "Chamber Model", // dropdown — e.g. "Nova Duo Pro"
-  brand: "Brand", // dropdown — e.g. "Oxify"; shown before the model name
+  oxifyChamberModel: "Oxify Chamber Model", // dropdown, Oxify models only — read first (Nov 2026)
+  chamberModel: "Chamber Model", // dropdown, all brands — fallback for orders without the field above
+  oxifyBrand: "Oxify Brand", // dropdown — "Oxify"; read first
+  brand: "Brand", // dropdown — e.g. "Oxify"; fallback. Shown before the model name
   deliveryMethod: "Delivery Method", // dropdown — Premium White Glove / Standard White Glove / Standard Curbside Delivery
   chamberType: "Chamber Type", // dropdown — Hard Chamber / Soft Chamber; see isSoftChamber()
   configuration: "🔧 Configuration", // labels — ATA + add-ons
@@ -201,6 +203,12 @@ function normalizeModel(v: string): string {
   return normalizeChoice(v).replace(/^oxify(?=.)/, "");
 }
 
+// The Oxify-only model field, or the older all-brands field while an
+// order hasn't been moved over yet.
+function chamberModelOf(fields: RawCustomField[] | undefined): string {
+  return choiceOrText(fields, ORDER_FIELDS.oxifyChamberModel) || choiceOrText(fields, ORDER_FIELDS.chamberModel);
+}
+
 // Color names that are the same finish, compared after normalizeChoice().
 const SAME_FINISH: Record<string, string[]> = {
   black: ["oxifyoriginal"],
@@ -217,7 +225,7 @@ async function resolveModelPhotoLink(fields: RawCustomField[] | undefined): Prom
   const own = textValue(fields, ORDER_FIELDS.modelPhoto);
   if (modelPhotoSource(own)) return own;
 
-  const model = normalizeModel(choiceOrText(fields, ORDER_FIELDS.chamberModel));
+  const model = normalizeModel(chamberModelOf(fields));
   const color = normalizeChoice(choiceOrText(fields, ORDER_FIELDS.chamberColor));
   if (!model || !color) return "";
   try {
@@ -461,8 +469,8 @@ export async function lookupOrder(orderNumber: string, email: string): Promise<O
     status,
     rawStatus,
     setupMode,
-    chamberModel: dropdownValue(fields, ORDER_FIELDS.chamberModel),
-    brand: dropdownValue(fields, ORDER_FIELDS.brand),
+    chamberModel: chamberModelOf(fields),
+    brand: dropdownValue(fields, ORDER_FIELDS.oxifyBrand) || dropdownValue(fields, ORDER_FIELDS.brand),
     deliveryMethod: dropdownValue(fields, ORDER_FIELDS.deliveryMethod),
     chamberType: dropdownValue(fields, ORDER_FIELDS.chamberType),
     configuration: labelsValue(fields, ORDER_FIELDS.configuration),
