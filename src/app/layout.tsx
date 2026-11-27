@@ -16,6 +16,11 @@ const inter = Inter({
   weight: ["300", "400", "500", "600", "700"],
 });
 
+// Google Analytics 4 — the "Order Portal" web stream in the Oxify GA4
+// property. Measurement IDs are public by design (NEXT_PUBLIC_ puts it in
+// the browser bundle). Left unset locally, so dev traffic never reaches GA.
+const GA_MEASUREMENT_ID = process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID;
+
 export const metadata: Metadata = {
   title: "Oxify — Order Tracking",
   description: "Track your Oxify hyperbaric chamber order — live status, delivery dates, and documents.",
@@ -36,6 +41,19 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <Script id="ox-startup" strategy="beforeInteractive">
           {`(function(){var d=document.documentElement;try{if(localStorage.getItem("${THEME_KEY}")==="light")d.dataset.theme="light"}catch(e){}try{if(!matchMedia("(prefers-reduced-motion: reduce)").matches){d.classList.add("ox-anim");var n=navigator;window.__oxLite=matchMedia("(hover: none)").matches||(n.hardwareConcurrency||8)<=4||(n.deviceMemory||8)<=4||!!(n.connection&&n.connection.saveData);setTimeout(function(){if(!window.__oxAlive)d.classList.remove("ox-anim")},5000)}}catch(e){}})()`}
         </Script>
+        {/* GA4. page_location drops the query string so order numbers from the
+            email's "/?order=…" link are never sent to Google. */}
+        {GA_MEASUREMENT_ID && (
+          <>
+            <Script
+              src={`https://www.googletagmanager.com/gtag/js?id=${GA_MEASUREMENT_ID}`}
+              strategy="afterInteractive"
+            />
+            <Script id="ga4-init" strategy="afterInteractive">
+              {`window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','${GA_MEASUREMENT_ID}',{page_location:location.origin+location.pathname});`}
+            </Script>
+          </>
+        )}
         <ParticleField />
         <Alive />
         {children}
