@@ -5,6 +5,7 @@ import type { DashboardData } from "@/lib/clickup";
 import Dashboard, { Logo } from "@/components/Dashboard";
 import ThemeToggle from "@/components/ThemeToggle";
 import { CONTACT } from "@/lib/portalContent";
+import { trackOrderOpened } from "@/lib/analytics";
 
 // "Remember me" — fully automatic: a returning customer with a remembered
 // order on this device lands straight on their dashboard, no form, no
@@ -135,6 +136,7 @@ export default function LookupPage() {
       if (cancelled) return;
       if (data) {
         setDashboard(data);
+        void trackOrderOpened(data.order.taskId, "remembered");
       } else {
         // Silent auto-login: on failure, just forget it and show the
         // normal form (prefilled) — no error message for something the
@@ -159,6 +161,7 @@ export default function LookupPage() {
       const result = await fetchOrder(orderNumber, email);
       if (result.status === "ok") {
         setDashboard(result.data);
+        void trackOrderOpened(result.data.order.taskId, "login");
         // Saving below must not re-trigger the automatic login.
         setAutoLoginDone(true);
         if (rememberMe) {
