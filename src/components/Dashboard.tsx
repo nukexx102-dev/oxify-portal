@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import ThemeToggle from "@/components/ThemeToggle";
 import type { DashboardData } from "@/lib/clickup";
+import { installClickTracking } from "@/lib/analytics";
 import {
   CONTACT,
   deliveryFor,
@@ -108,6 +109,8 @@ export default function Dashboard({ data, onReset }: Props) {
   const { order, copy, kind, currentStepIndex } = data;
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [lastChecked] = useState(lastCheckedNow);
+  // GA4: clicks on anything marked data-track (documents, contact, photos…).
+  useEffect(() => installClickTracking(), []);
 
   const product = PRODUCTS[order.chamberModel];
   // Brand + Chamber Model exactly as in the CRM ("Oxify" + "Flow Extended"),
@@ -195,26 +198,31 @@ export default function Dashboard({ data, onReset }: Props) {
   }
   if (order.serialNumber) detailRows.push({ icon: "serial", label: "Serial number", value: order.serialNumber });
 
-  const documents: { icon: IconName; title: string; note: string; href: string | null }[] = [
+  // key: the GA4 label sent when the document is opened.
+  const documents: { key: string; icon: IconName; title: string; note: string; href: string | null }[] = [
     {
+      key: "user_manual",
       icon: "manual",
       title: chamberName ? `${chamberName} User Manual` : "User Manual",
       note: "Setup, daily operation, cleaning, and care for your specific model.",
       href: order.userManualUrl,
     },
     {
+      key: "safety_checklist",
       icon: "safety",
       title: "HBOT Safety Checklist",
       note: "Pre-session checks and what should never come inside the chamber.",
       href: SHARED_DOCS.safetyChecklist || null,
     },
     {
+      key: "electrical_requirements",
       icon: "electrical",
       title: "Electrical Requirements",
       note: "Outlet, circuit, and power specs to have ready in your space before delivery day.",
       href: order.electricalRequirementsUrl,
     },
     {
+      key: "protocol_book",
       icon: "protocol",
       title: "Digital Protocol Book",
       note: "Session length, pressure, and frequency guidance to build your routine.",
@@ -344,6 +352,7 @@ export default function Dashboard({ data, onReset }: Props) {
             {order.remainingBalanceLink && (
               <a
                 href={order.remainingBalanceLink}
+                data-track="payment_link_clicked"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="ox-sheen inline-flex min-h-11 items-center gap-2 rounded-[10px] bg-accent-fill px-5 text-[13.5px] font-semibold text-on-accent transition-all hover:-translate-y-px hover:bg-accent-fill-hover hover:shadow-[0_0_0_1px_rgba(205,181,132,calc(.95*var(--glow-k))),0_0_18px_rgba(205,181,132,calc(.6*var(--glow-k)))]"
@@ -354,12 +363,16 @@ export default function Dashboard({ data, onReset }: Props) {
             )}
             <a
               href={`mailto:${CONTACT.email}`}
+              data-track="contact_clicked"
+              data-track-label="email"
               className="ox-ripple inline-flex min-h-11 items-center rounded-[10px] border border-accent/35 px-5 text-[13.5px] font-medium text-body transition-colors hover:border-accent hover:text-ink"
             >
               Message us
             </a>
             <a
               href={`tel:${CONTACT.phoneTel}`}
+              data-track="contact_clicked"
+              data-track-label="call"
               className="ox-ripple inline-flex min-h-11 items-center gap-1.5 rounded-[10px] border border-accent/35 px-5 text-[13.5px] font-medium text-body tabular-nums transition-colors hover:border-accent hover:text-ink"
             >
               Call now
@@ -385,6 +398,8 @@ export default function Dashboard({ data, onReset }: Props) {
           type="button"
           onClick={() => setDetailsOpen((v) => !v)}
           aria-expanded={detailsOpen}
+          data-track="section_expanded"
+          data-track-label="order_details"
           className="flex min-h-6 w-full items-center justify-between gap-4 text-left"
         >
           <h2 className="text-[18px] font-medium tracking-[-0.3px] text-ink">Your Order Details</h2>
@@ -410,6 +425,8 @@ export default function Dashboard({ data, onReset }: Props) {
                   {row.href ? (
                     <a
                       href={row.href}
+                      data-track="order_detail_link_clicked"
+                      data-track-label={row.label}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="inline-flex items-center gap-1.5 text-[14.5px] font-medium text-accent hover:text-accent-hover"
@@ -520,6 +537,9 @@ export default function Dashboard({ data, onReset }: Props) {
               <a
                 key={doc.title}
                 href={doc.href}
+                data-track="document_opened"
+                data-track-label={doc.key}
+                data-track-chamber-model={order.chamberModel || undefined}
                 style={{ "--gd": `${200 + idx * 110}ms` } as React.CSSProperties}
                 target="_blank"
                 rel="noopener noreferrer"
@@ -548,12 +568,16 @@ function ContactButtons({ coordFirst }: { coordFirst: string | null }) {
     <div className="flex w-full flex-col gap-2.5">
       <a
         href={`mailto:${CONTACT.email}`}
+        data-track="contact_clicked"
+        data-track-label="email"
         className="ox-sheen flex min-h-12 w-full items-center justify-center rounded-[10px] bg-accent-fill px-3.5 py-[11px] text-[13.5px] font-semibold tracking-[0.1px] text-on-accent transition-all duration-200 hover:-translate-y-px hover:bg-accent-fill-hover hover:shadow-[0_0_0_1px_rgba(205,181,132,calc(.95*var(--glow-k))),0_0_18px_rgba(205,181,132,calc(.6*var(--glow-k))),0_0_42px_rgba(205,181,132,calc(.35*var(--glow-k)))] min-[720px]:min-h-11"
       >
         {coordFirst ? `Message ${coordFirst}` : "Message us"}
       </a>
       <a
         href={`tel:${CONTACT.phoneTel}`}
+        data-track="contact_clicked"
+        data-track-label="call"
         className="ox-ripple flex min-h-12 w-full items-center justify-center gap-1.5 rounded-[10px] border border-accent/35 px-3.5 py-[11px] text-[13.5px] font-medium text-body tabular-nums transition-all duration-200 hover:-translate-y-px hover:border-accent hover:bg-accent/6 hover:text-ink hover:shadow-[0_0_0_1px_rgba(205,181,132,calc(.85*var(--glow-k))),0_0_18px_rgba(205,181,132,calc(.45*var(--glow-k))),0_0_40px_rgba(205,181,132,calc(.22*var(--glow-k)))] min-[720px]:min-h-11"
       >
         <span>Call</span>
@@ -690,6 +714,8 @@ function JourneyPanel({ currentStepIndex, delivery }: { currentStepIndex: number
         type="button"
         onClick={() => setJourneyOpen((v) => !v)}
         aria-expanded={journeyOpen}
+        data-track="section_expanded"
+        data-track-label="journey"
         className="flex min-h-11 w-full items-center justify-between gap-4 pt-3.5 text-left text-[13.5px] font-medium text-ink transition-colors hover:text-accent"
       >
         <span>{journeyOpen ? "Hide the full journey" : "View the full journey"}</span>
@@ -930,6 +956,7 @@ function PhotoCarousel({ photos }: { photos: Photo[] }) {
             <a
               key={photo.src}
               href={photo.src}
+              data-track="photo_opened"
               target="_blank"
               rel="noopener noreferrer"
               className="relative block aspect-[4/3] w-[78%] flex-none snap-start overflow-hidden rounded-[14px] border border-line bg-[radial-gradient(ellipse_at_50%_40%,var(--color-stage-from),var(--color-stage-to)_75%)] transition-all duration-200 hover:-translate-y-0.5 hover:border-accent/35 hover:shadow-[0_0_28px_rgba(205,181,132,calc(0.25*var(--glow-k)))] min-[720px]:w-[300px]"

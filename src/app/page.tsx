@@ -5,7 +5,7 @@ import type { DashboardData } from "@/lib/clickup";
 import Dashboard, { Logo } from "@/components/Dashboard";
 import ThemeToggle from "@/components/ThemeToggle";
 import { CONTACT } from "@/lib/portalContent";
-import { trackOrderOpened } from "@/lib/analytics";
+import { track, trackOrderOpened } from "@/lib/analytics";
 
 // "Remember me" — fully automatic: a returning customer with a remembered
 // order on this device lands straight on their dashboard, no form, no
@@ -170,12 +170,15 @@ export default function LookupPage() {
           clearRemembered();
         }
       } else if (result.status === "not_found") {
+        track("login_failed", { label: "not_found" });
         setError(
           "We couldn't find an order matching that order number and email. Double-check both, or contact us below."
         );
       } else if (result.status === "rate_limited") {
+        track("login_failed", { label: "rate_limited" });
         setError("Too many attempts — please wait a few minutes and try again, or contact us below.");
       } else {
+        track("login_failed", { label: "server_error" });
         setError(
           "Something went wrong looking up your order. Try again in a moment, or contact us below."
         );
@@ -198,6 +201,7 @@ export default function LookupPage() {
         body: JSON.stringify({ email }),
       });
       if (res.ok) {
+        track("forgot_order_number_requested");
         setMode("sent");
       } else if (res.status === 429) {
         setError("Too many attempts — please wait a few minutes and try again, or contact us below.");
